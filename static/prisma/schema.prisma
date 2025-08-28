@@ -34,6 +34,22 @@ enum Plan {
   PRO
 }
 
+enum CompanyType {
+  SOLE_TRADER
+  EURL
+  SASU
+  SARL
+  SAS
+  OTHER
+}
+
+enum VatRegime {
+  NONE
+  FRANCHISE
+  SIMPLIFIE
+  NORMAL
+}
+
 model User {
   id        String   @id @default(cuid())
   email     String   @unique
@@ -42,7 +58,22 @@ model User {
   image     String?
   role      Role     @default(FREE)
   createdAt DateTime @default(now())
+// Auth email/mdp
+  passwordHash      String?  // nullable si Google/Apple
+  
 
+  // Profil avancé
+  companyName       String?
+  companyType       CompanyType?
+  country           String?   @default("FR")
+  currency          String?   @default("EUR")
+  vatRegime         VatRegime?
+  fiscalYearStart   Int?      // 1..12 (mois de début)
+  bookkeepingMethod String?   // "CAISSE" | "ENGAGEMENT" | autre
+  industry          String?
+  companySize       String?
+  phone             String?
+  onboardingCompleted Boolean @default(false)
   invoices Invoice[]
   expenses Expense[]
 

@@ -1,97 +1,88 @@
-import Link from "next/link";
-import StatusBadge from "../invoices/statusbadge";
-import InvoiceActions from "./invoicesaction";
+import { apiGetSafe } from "@/lib/api";
+import type { Invoice } from "@/types/domain";
 
-type Invoice = {
-  id: string;
-  number: string;
-  client: string;
-  amountTTC: number;
-  status: string;
-  issuedAt?: string;
-};
+type Stats = { pending: number; paid: number; overdue: number; totalTTC: number };
 
-function apiBase() {
-  return process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api";
-}
-
-async function getInvoices(): Promise<Invoice[]> {
-  const res = await fetch(`${apiBase()}/invoices`, { cache: "no-store" });
-  if (!res.ok) throw new Error("Failed to fetch invoices");
-  return res.json();
+async function getData() {
+  const [invoices, stats] = await Promise.all([
+    apiGetSafe<Invoice[]>("/invoices", []),
+    apiGetSafe<Stats>("/invoices/stats", { pending: 0, paid: 0, overdue: 0, totalTTC: 0 }),
+  ]);
+  return { invoices, stats };
 }
 
 export default async function InvoicesPage() {
-  const invoices = await getInvoices();
-  const base = apiBase();
+  const { invoices, stats } = await getData();
 
   return (
-    <div className="space-y-8">
-      {/* Header */}
-      <header className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-gray-900">Factures</h1>
-          <p className="mt-1 text-sm text-gray-600">
-            Suivez vos factures, leurs statuts et exportez vos documents.
-          </p>
-        </div>
-        <Link
-          href="/invoices/new"
-          className="inline-flex items-center rounded-full bg-blue-600 text-white px-5 py-2 text-sm font-medium shadow-sm hover:bg-blue-700 transition"
-        >
-          + Nouvelle facture
-        </Link>
+    <div className="space-y-6">
+      <header className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <Card label="En attente" value={stats.pending} />
+        <Card label="Payées" value={stats.paid} />
+        <Card label="En retard" value={stats.overdue} />
+        <Card
+          label="Total TTC"
+          value={Intl.NumberFormat("fr-FR", {
+            style: "currency",
+            currency: "EUR",
+          }).format(stats.totalTTC)}
+        />
       </header>
 
-      {/* Table */}
-      <div className="bg-white border rounded-2xl shadow-sm overflow-hidden">
+      <div className="overflow-hidden rounded-xl border bg-white">
         <table className="w-full text-sm">
-          <thead className="bg-gray-50 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider sticky top-0">
-            <tr>
-              <th className="px-6 py-3">N°</th>
-              <th className="px-6 py-3">Client</th>
-              <th className="px-6 py-3 text-right">Montant TTC</th>
-              <th className="px-6 py-3">Statut</th>
-              <th className="px-6 py-3">Émise le</th>
-              <th className="px-6 py-3 text-right">Actions</th>
+          <thead className="bg-gray-50">
+            <tr className="[&>th]:px-3 [&>th]:py-2 text-left">
+              <th>N°</th><th>Client</th><th>Émise le</th><th>TTC</th><th>Statut</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-200">
-            {invoices.length === 0 ? (
-              <tr>
-                <td colSpan={6} className="px-6 py-8 text-center text-gray-500">Aucune facture.</td>
+          <tbody>
+            {invoices.map((i) => (
+              <tr key={i.id} className="border-t [&>td]:px-3 [&>td]:py-2">
+                <td className="font-mono">{i.number}</td>
+                <td>{i.client}</td>
+                <td>{new Date(i.issuedAt).toLocaleDateString("fr-FR")}</td>
+                <td>
+                  {Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(
+                    i.amountTTC
+                  )}
+                </td>
+                <td><Badge s={i.status} /></td>
               </tr>
-            ) : (
-              invoices.map(i => (
-                <tr key={i.id} className="hover:bg-gray-50">
-                  <td className="px-6 py-3 font-medium text-gray-900">{i.number}</td>
-                  <td className="px-6 py-3">{i.client}</td>
-                  <td className="px-6 py-3 text-right font-medium text-gray-900">
-                    {new Intl.NumberFormat("fr-FR",{style:"currency",currency:"EUR"}).format(Number(i.amountTTC))}
-                  </td>
-                  <td className="px-6 py-3"><StatusBadge status={i.status} /></td>
-                  <td className="px-6 py-3">{i.issuedAt ? new Date(i.issuedAt).toLocaleDateString("fr-FR") : "-"}</td>
-                  <td className="px-6 py-3 text-right">
-                   <InvoiceActions
-                        invoice={{
-                        id: i.id,
-                        number: i.number,
-                        client: i.client,
-                        amountHT: Number((i as any).amountHT ?? 0),
-                        tvaRate: Number((i as any).tvaRate ?? 20),
-                        issuedAt: i.issuedAt,
-                        status: i.status,
-                        }}
-                      apiBase={base}
-                      pdfHref={`${base}/invoices/${i.id}/pdf`}
-                    />
-                  </td>
-                </tr>
-              ))
+            ))}
+            {invoices.length === 0 && (
+              <tr>
+                <td colSpan={5} className="py-8 text-center text-gray-500">
+                  Aucune facture
+                </td>
+              </tr>
             )}
           </tbody>
         </table>
       </div>
     </div>
+  );
+}
+
+function Card({ label, value }: { label: string; value: string | number }) {
+  return (
+    <div className="rounded-lg border bg-white p-4 shadow-sm">
+      <div className="text-sm text-gray-500">{label}</div>
+      <div className="text-xl font-semibold">{value}</div>
+    </div>
+  );
+}
+
+function Badge({ s }: { s: string }) {
+  const colors: Record<string, string> = {
+    PENDING: "bg-yellow-100 text-yellow-700",
+    PAID: "bg-green-100 text-green-700",
+    OVERDUE: "bg-red-100 text-red-700",
+    DRAFT: "bg-gray-100 text-gray-700",
+  };
+  return (
+    <span className={`px-2 py-1 text-xs rounded-full ${colors[s] || "bg-gray-100 text-gray-700"}`}>
+      {s}
+    </span>
   );
 }

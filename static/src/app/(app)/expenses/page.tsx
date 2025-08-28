@@ -1,43 +1,100 @@
-import ExpensesBoard from "../expenses/ExpensesBoard";
+import { apiGetSafe } from "@/lib/api";
+import type { Expense } from "@/types/domain";
 
-type Expense = {
-  id: string;
-  label: string;
-  category: string;
-  amount: number;
-  tvaRate?: number | null;
-  date?: string;
-  receiptUrl?: string | null;
-};
+type Stats = { total: number; month: number; count: number };
 
-function apiBase() {
-  return process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api";
-}
-
-async function getExpenses(): Promise<Expense[]> {
-  const res = await fetch(`${apiBase()}/expenses`, { cache: "no-store" });
-  if (!res.ok) throw new Error(await res.text().catch(() => "Fetch /expenses failed"));
-  return res.json();
+async function getData() {
+  const [expenses, stats] = await Promise.all([
+    apiGetSafe<Expense[]>("/expenses", []),
+    apiGetSafe<Stats>("/expenses/stats", { total: 0, month: 0, count: 0 }),
+  ]);
+  return { expenses, stats };
 }
 
 export default async function ExpensesPage() {
-  const expenses = await getExpenses();
+  const { expenses, stats } = await getData();
+
   return (
-    <div className="space-y-8">
-      <header className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-gray-900">Dépenses</h1>
-          <p className="mt-1 text-sm text-gray-600">Suivi journalier, filtres et exports.</p>
-        </div>
-        <a
-          href="/expenses/new"
-          className="inline-flex items-center rounded-full bg-blue-600 text-white px-5 py-2 text-sm font-medium shadow-sm hover:bg-blue-700 transition"
-        >
-          + Nouvelle dépense
-        </a>
+    <div className="space-y-6">
+      {/* Résumé haut de page */}
+      <header className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <Card
+          label="Total dépenses"
+          value={Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(
+            stats.total
+          )}
+        />
+        <Card
+          label="Ce mois-ci"
+          value={Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(
+            stats.month
+          )}
+        />
+        <Card label="Nombre de dépenses" value={stats.count} />
       </header>
 
-      <ExpensesBoard initialExpenses={expenses} apiBase={apiBase()} />
+      {/* Tableau des dépenses */}
+      <div className="overflow-hidden rounded-xl border border-#ededed bg-white">
+        <table className="w-full text-sm">
+          <thead className="bg-gray-50">
+            <tr className="[&>th]:px-3 [&>th]:py-2 text-left">
+              <th>Libellé</th>
+              <th>Catégorie</th>
+              <th>Date</th>
+              <th>Montant</th>
+              <th>TVA</th>
+              <th>Justificatif</th>
+            </tr>
+          </thead>
+          <tbody>
+            {expenses.map((e) => (
+              <tr key={e.id} className="border-t [&>td]:px-3 [&>td]:py-2">
+                <td>{e.label}</td>
+                <td>{e.category}</td>
+                <td>{new Date(e.date).toLocaleDateString("fr-FR")}</td>
+                <td>
+                  {Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(
+                    e.amount
+                  )}
+                </td>
+                <td>{e.tvaRate ? `${e.tvaRate}%` : "-"}</td>
+                <td>
+                  {e.receiptUrl ? (
+                    <a
+                      href={e.receiptUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-blue-600 hover:underline"
+                    >
+                      Voir
+                    </a>
+                  ) : (
+                    <span className="text-gray-400">—</span>
+                  )}
+                </td>
+              </tr>
+            ))}
+            {expenses.length === 0 && (
+              <tr>
+                <td colSpan={6} className="py-8 text-center text-gray-500">
+                  Aucune dépense
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+/* --- Composants locaux --- */
+
+function Card({ label, value }: { label: string; value: string | number }) {
+  return (
+    <div className="rounded-lg border bg-white p-4 shadow-sm">
+      <div className="text-sm text-gray-500">{label}</div>
+      <div className="text-xl font-semibold">{value}</div>
     </div>
   );
 }

@@ -3,6 +3,8 @@
 import Image from "next/image";
 import { useState } from "react";
 import PricingSection from "./Pricing/PricingSection";
+import SignupEntry from "../components/auth/SignupEntry";
+import AuthButtons from "../components/auth/AuthButton";
 
 export default function Home() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -26,12 +28,9 @@ export default function Home() {
         </nav>
 
         {/* Bouton connexion */}
-        <a
-          href="#"
-          className="hidden md:inline-block bg-blue-600 text-white px-4 py-2 rounded-full hover:bg-blue-700 transition"
-        >
-          Connexion
-        </a>
+        <div className="">
+        <AuthButtons />
+      </div>
 
         {/* Menu burger mobile */}
         <button className="md:hidden" onClick={() => setMenuOpen(!menuOpen)}>
