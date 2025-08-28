@@ -1,5 +1,6 @@
 import { apiGetSafe } from "@/lib/api";
 import type { Invoice } from "@/types/domain";
+import CreateInvoiceButton from "../../components/invoices/CreateInvoicesButton";
 
 type Stats = { pending: number; paid: number; overdue: number; totalTTC: number };
 
@@ -16,6 +17,7 @@ export default async function InvoicesPage() {
 
   return (
     <div className="space-y-6">
+      <CreateInvoiceButton />
       <header className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Card label="En attente" value={stats.pending} />
         <Card label="Payées" value={stats.paid} />
@@ -66,9 +68,9 @@ export default async function InvoicesPage() {
 
 function Card({ label, value }: { label: string; value: string | number }) {
   return (
-    <div className="rounded-lg border bg-white p-4 shadow-sm">
-      <div className="text-sm text-gray-500">{label}</div>
-      <div className="text-xl font-semibold">{value}</div>
+    <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
+      <div className="text-sm leading-5 text-gray-600">{label}</div>
+      <div className="mt-1 text-xl font-semibold text-gray-900">{value}</div>
     </div>
   );
 }

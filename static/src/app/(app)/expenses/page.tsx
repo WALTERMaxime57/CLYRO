@@ -1,5 +1,6 @@
 import { apiGetSafe } from "@/lib/api";
 import type { Expense } from "@/types/domain";
+import CreateExpenseButton from "@/app/components/expenses/CreateExpenseButton";
 
 type Stats = { total: number; month: number; count: number };
 
@@ -11,13 +12,17 @@ async function getData() {
   return { expenses, stats };
 }
 
+
+
 export default async function ExpensesPage() {
   const { expenses, stats } = await getData();
 
   return (
     <div className="space-y-6">
+              <CreateExpenseButton/>
       {/* Résumé haut de page */}
       <header className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+
         <Card
           label="Total dépenses"
           value={Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(
@@ -90,11 +95,12 @@ export default async function ExpensesPage() {
 
 /* --- Composants locaux --- */
 
+
 function Card({ label, value }: { label: string; value: string | number }) {
   return (
-    <div className="rounded-lg border bg-white p-4 shadow-sm">
-      <div className="text-sm text-gray-500">{label}</div>
-      <div className="text-xl font-semibold">{value}</div>
+    <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
+      <div className="text-sm leading-5 text-gray-600">{label}</div>
+      <div className="mt-1 text-xl font-semibold text-gray-900">{value}</div>
     </div>
   );
 }

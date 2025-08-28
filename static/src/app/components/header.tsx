@@ -30,7 +30,7 @@ function ActionMenu() {
     <div className="relative" ref={ref}>
       <button
         onClick={() => setOpen(!open)}
-        className="bg-blue-600 text-white rounded-full px-4 py-2 text-sm font-medium hover:bg-blue-700 transition"
+        className="bg-blue-600 text-white font-medium rounded-full px-4 py-2 text-sm font-medium hover:bg-blue-700 transition"
       >
         + Nouvelle action
       </button>
@@ -40,14 +40,14 @@ function ActionMenu() {
         }`}
       >
         <div className="py-1 text-sm">
-          <Link href="/invoices/new" className="block px-4 py-2 hover:bg-gray-50">
+          <Link href="/invoices/new" className="block px-4 py-2 hover:bg-gray-50 text-gray-900">
             ➕ Nouvelle facture
           </Link>
-          <Link href="/expenses/new" className="block px-4 py-2 hover:bg-gray-50">
+          <Link href="/expenses/new" className="block px-4 py-2 hover:bg-gray-50 text-gray-900">
             ➕ Nouvelle dépense
           </Link>
           <div className="my-1 h-px bg-gray-100" />
-          <Link href="/reports" className="block px-4 py-2 hover:bg-gray-50">
+          <Link href="/reports" className="block px-4 py-2 hover:bg-gray-50 text-gray-900">
             📑 Rapports
           </Link>
           <button
@@ -55,7 +55,7 @@ function ActionMenu() {
               setOpen(false);
               alert("Palette de commandes (⌘K) — bientôt !");
             }}
-            className="w-full text-left block px-4 py-2 hover:bg-gray-50"
+            className="w-full text-left block px-4 py-2 hover:bg-gray-50 text-gray-900"
           >
             ⌘K Palette de commandes
           </button>
