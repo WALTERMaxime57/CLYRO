@@ -1,23 +1,11 @@
-// static/src/app/layout.tsx
-import "./globals.css"; // ← assure-toi que le fichier existe bien dans app/
-import SessionProviderClient from "./components/auth/SessionProviderClient";
+import "./globals.css";
+import SessionProviderClient from "../app/components/auth/SessionProviderClient";
 
-export const metadata = {
-  title: "Clyro",
-  description: "Gérez vos factures et dépenses facilement.",
-};
-
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="fr">
-      <body className="min-h-screen antialiased">
-        <SessionProviderClient>
-        {children}
-        </SessionProviderClient>
+      <body className="min-h-screen">
+        <SessionProviderClient>{children}</SessionProviderClient>
       </body>
     </html>
   );
