@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import Modal from "../../components/modal";
+import Modal from "../../../components/modal";
 
 export default function UploadReceiptModal({
   expenseId, apiBase, onDone,

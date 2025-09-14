@@ -1,30 +1,37 @@
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+// static/src/app/onboarding/page.tsx
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { prisma } from "../../lib/prisma";
+import { auth } from "@/lib/auth";
+import OnboardingClient from "./steps"; // ton composant client (modales étapes)
 
 export default async function OnboardingPage() {
-  const session = await getServerSession(authOptions);
-  if (!session) redirect("/signin");
+  // Récupère la session via BetterAuth (côté serveur)
+  const session = await auth.api.getSession({ headers: await headers() });
+  const user = session?.user;
 
-  if ((session as any).onboardingCompleted) redirect("/dashboard");
+  if (!user) {
+    // pas connecté → redirige vers la page de connexion
+    redirect("/signin");
+  }
 
-  async function complete() {
-    "use server";
+  // Si le profil est déjà complété ET le mot de passe défini → va direct au dashboard
+  // (adapte ces flags à ton schéma, ex: profileCompleted/passwordSet)
+  const profileCompleted = (user as any).profileCompleted ?? false;
+  const passwordSet = (user as any).passwordSet ?? false;
 
-    const userId = (await getServerSession(authOptions) as any)?.userId;
-    if (!userId) return;
-    await prisma.user.update({ where: { id: userId }, data: { onboardingCompleted: true } });
+  if (profileCompleted && passwordSet) {
     redirect("/dashboard");
   }
 
+  // Sinon, affiche l’onboarding (ton composant client en étapes)
   return (
-    <form action={complete} className="min-h-screen grid place-items-center">
-      <div className="rounded-2xl border bg-white p-6 w-full max-w-md">
-        <h1 className="text-lg font-semibold mb-4">Bienvenue !</h1>
-        <p className="text-sm text-gray-600 mb-4">Votre compte est prêt. Validez pour accéder au tableau de bord.</p>
-        <button className="rounded-xl bg-blue-600 text-white px-4 py-2">Terminer</button>
-      </div>
-    </form>
+    <OnboardingClient
+      initialStep={profileCompleted ? "password" : "profile"}
+      user={{
+        id: user.id,
+        email: user.email ?? "",
+        name: user.name ?? "",
+      }}
+    />
   );
 }

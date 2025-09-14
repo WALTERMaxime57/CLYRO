@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import Modal from "../../components/modal";
-import InputFloat from "../../components/ui/inputfloat";
+import Modal from "../../../components/modal";
+import InputFloat from "../../../components/ui/inputfloat";
 
 export default function EditExpenseModal({
   expense,

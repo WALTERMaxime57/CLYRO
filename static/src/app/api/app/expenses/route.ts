@@ -1,22 +1,29 @@
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
-
 export const runtime = "nodejs";
+import { NextRequest } from "next/server";
+import { auth } from "@/lib/auth";
 
-const CORE = (process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:4000/api").replace(/\/+$/, "");
+const CORE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api";
 
-export async function POST(req: Request) {
-  const session = await getServerSession(authOptions);
-  if (!session) return new Response(JSON.stringify({ error: "UNAUTHENTICATED" }), { status: 401 });
-
-  const body = await req.json();
-  const payload = { ...body, userId: (session as any).userId };
+export async function GET(req: NextRequest) {
+  const session = await auth.api.getSession({ headers: req.headers });
+  if (!session?.user) return new Response("UNAUTHENTICATED", { status: 401 });
 
   const r = await fetch(`${CORE}/expenses`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
+    headers: { "x-user-id": session.user.id },
+    cache: "no-store",
   });
+  return new Response(await r.text(), { status: r.status, headers: { "Content-Type": r.headers.get("Content-Type") ?? "application/json" } });
+}
 
-  return new Response(await r.text(), { status: r.status, headers: r.headers });
+export async function POST(req: NextRequest) {
+  const session = await auth.api.getSession({ headers: req.headers });
+  if (!session?.user) return new Response("UNAUTHENTICATED", { status: 401 });
+
+  const body = await req.text();
+  const r = await fetch(`${CORE}/expenses`, {
+    method: "POST",
+    headers: { "x-user-id": session.user.id, "Content-Type": "application/json" },
+    body,
+  });
+  return new Response(await r.text(), { status: r.status, headers: { "Content-Type": r.headers.get("Content-Type") ?? "application/json" } });
 }

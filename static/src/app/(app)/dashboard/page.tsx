@@ -1,5 +1,6 @@
-// SERVER COMPONENT
+// src/app/(app)/dashboard/page.tsx
 import { apiGetSafe } from "@/lib/api";
+import DashboardCharts from "./dashboardcharts";
 
 type Invoice = {
   id: string;
@@ -21,19 +22,19 @@ type Expense = {
   date: string; // ISO
 };
 
-async function getData() {
-  const [invoices, expenses] = await Promise.all([
-    apiGetSafe<Invoice[]>("/invoices", []),   // via /api/core/invoices
-    apiGetSafe<Expense[]>("/expenses", []),   // via /api/core/expenses
-  ]);
-  return { invoices, expenses };
-}
-
 function sum<T>(arr: T[], pick: (x: T) => number) {
   return arr.reduce((s, x) => s + Number(pick(x) || 0), 0);
 }
 function fmtEUR(n: number) {
   return Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(n);
+}
+
+async function getData() {
+  const [invoices, expenses] = await Promise.all([
+    apiGetSafe<Invoice[]>("/invoices", []), // proxy -> CORE /invoices
+    apiGetSafe<Expense[]>("/expenses", []), // proxy -> CORE /expenses
+  ]);
+  return { invoices, expenses };
 }
 
 export default async function DashboardPage() {
@@ -45,20 +46,17 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card label="Factures encaissées (TTC)" value={fmtEUR(totalPaid)} />
         <Card label="Total dépenses" value={fmtEUR(totalExp)} />
         <Card label="Solde (encaissé - dépenses)" value={fmtEUR(cashflow)} />
       </div>
 
-      {/* Charts + Filtres (client) */}
       <DashboardCharts invoices={invoices} expenses={expenses} />
     </div>
   );
 }
 
-/* petit composant simple côté server */
 function Card({ label, value }: { label: string; value: string | number }) {
   return (
     <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
@@ -67,8 +65,3 @@ function Card({ label, value }: { label: string; value: string | number }) {
     </div>
   );
 }
-
-/* on importe le client component ici pour passer les données */
-import DashboardCharts from "./dashboardcharts";
-
-

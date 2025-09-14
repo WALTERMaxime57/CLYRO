@@ -3,8 +3,8 @@
 import Image from "next/image";
 import { useState } from "react";
 import PricingSection from "./Pricing/PricingSection";
-import SignupEntry from "../components/auth/SignupEntry";
-import AuthButtons from "../components/auth/AuthButton";
+import SignupEntry from "../../components/auth/SignupEntry";
+import AuthButtons from "../../components/auth/AuthButton";
 
 export default function Home() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -79,7 +79,7 @@ export default function Home() {
             </a>
           </div>
           <Image
-            src="/dashboard-demo.png"
+            src="/dashboard-demo.svg"
             alt="Demo Dashboard"
             width={900}
             height={500}

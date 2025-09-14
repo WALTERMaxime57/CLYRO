@@ -1,6 +1,6 @@
 import { apiGetSafe } from "@/lib/api";
 import type { Expense } from "@/types/domain";
-import CreateExpenseButton from "@/app/components/expenses/CreateExpenseButton";
+import CreateExpenseButton from "@/components/expenses/CreateExpenseButton";
 
 type Stats = { total: number; month: number; count: number };
 

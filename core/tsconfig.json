@@ -1,13 +1,18 @@
 {
   "compilerOptions": {
-    "target": "ES2020",
-    "module": "CommonJS",
-    "moduleResolution": "Node",
+    "target": "ES2021",
+    "lib": ["ES2021", "DOM"],
+    "module": "commonjs",
+    "moduleResolution": "node",
     "rootDir": "src",
     "outDir": "dist",
+    "types": ["node"],            // ← important pour que `process` soit typé
     "esModuleInterop": true,
     "skipLibCheck": true,
-    "strict": false
+    "resolveJsonModule": true,
+    "downlevelIteration": true,
+    "strict": true
   },
-  "include": ["src"]
+  "include": ["src"],
+  "exclude": ["node_modules", "dist", "prisma"]
 }

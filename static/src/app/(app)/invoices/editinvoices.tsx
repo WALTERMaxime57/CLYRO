@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Modal from "../../components/modal";
-import InputFloat from "../../components/ui/inputfloat";
+import Modal from "../../../components/modal";
+import InputFloat from "../../../components/ui/inputfloat";
 
 export default function EditInvoiceModal({
   invoice,

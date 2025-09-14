@@ -1,25 +1,58 @@
-export const runtime = "nodejs";
+import { NextRequest } from "next/server";
 
-function base() {
-  return (process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:4000/api").replace(/\/+$/, "");
+const CORE = process.env.NEXT_PUBLIC_CORE_URL ?? "http://localhost:4000";
+
+function joinPath(parts: string[] = []) {
+  return parts.map((p) => encodeURIComponent(p)).join("/");
 }
-function join(segments: string[] = []) {
-  return segments.map(s => s.replace(/^\/+|\/+$/g, "")).join("/");
-}
-async function relay(method: string, req: Request, params: { path?: string[] }) {
-  const target = `${base()}/${join(params.path ?? [])}${method==="GET"||method==="HEAD" ? new URL(req.url).search : ""}`;
-  try {
-    const init: RequestInit = { method, headers: Object.fromEntries(req.headers) };
-    if (method!=="GET" && method!=="HEAD") init.body = Buffer.from(await req.arrayBuffer());
-    const r = await fetch(target, init);
-    const text = await r.text();
-    return new Response(text, { status: r.status, headers: r.headers });
-  } catch (e: any) {
-    return new Response(JSON.stringify({ ok:false, target, error:e?.message||String(e) }), { status: 502, headers: { "Content-Type":"application/json" }});
+
+async function relay(method: string, req: NextRequest, params: { path?: string[] }) {
+  // URL cible Core
+  const target = `${CORE}/${joinPath(params.path ?? [])}${
+    method === "GET" || method === "HEAD" ? new URL(req.url).search : ""
+  }`;
+
+  // Construire des headers *sans* undefined
+  const headers = new Headers();
+  headers.set("accept", "application/json");
+  const cookie = req.headers.get("cookie");
+  if (cookie) headers.set("cookie", cookie);
+  const auth = req.headers.get("authorization");
+  if (auth) headers.set("authorization", auth);
+  const contentType = req.headers.get("content-type");
+  if (contentType) headers.set("content-type", contentType);
+  // aide pour Core s’il a besoin de savoir l’host d’origine
+  const fwdHost = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
+  if (fwdHost) headers.set("x-forwarded-host", fwdHost);
+
+  const init: RequestInit = { method, headers };
+
+  if (method !== "GET" && method !== "HEAD") {
+    // passe le body tel quel (Buffer/ArrayBuffer -> ok)
+    const buf = Buffer.from(await req.arrayBuffer());
+    init.body = buf;
   }
+
+  const r = await fetch(target, init);
+  const body = await r.arrayBuffer();
+  return new Response(body, {
+    status: r.status,
+    headers: r.headers,
+  });
 }
-export const GET    = (req: Request, ctx: any) => relay("GET", req, ctx.params);
-export const POST   = (req: Request, ctx: any) => relay("POST", req, ctx.params);
-export const PUT    = (req: Request, ctx: any) => relay("PUT", req, ctx.params);
-export const PATCH  = (req: Request, ctx: any) => relay("PATCH", req, ctx.params);
-export const DELETE = (req: Request, ctx: any) => relay("DELETE", req, ctx.params);
+
+export async function GET(req: NextRequest, ctx: { params: { path?: string[] } }) {
+  return relay("GET", req, ctx.params);
+}
+export async function POST(req: NextRequest, ctx: { params: { path?: string[] } }) {
+  return relay("POST", req, ctx.params);
+}
+export async function PUT(req: NextRequest, ctx: { params: { path?: string[] } }) {
+  return relay("PUT", req, ctx.params);
+}
+export async function DELETE(req: NextRequest, ctx: { params: { path?: string[] } }) {
+  return relay("DELETE", req, ctx.params);
+}
+export async function PATCH(req: NextRequest, ctx: { params: { path?: string[] } }) {
+  return relay("PATCH", req, ctx.params);
+}

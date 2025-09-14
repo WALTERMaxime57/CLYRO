@@ -1,71 +1,209 @@
 import { Router } from "express";
-import prisma from "../prisma";
+import { prisma } from "../prisma";
+import multer from "multer";
+import fs from "fs";
+import path from "path";
+import type { Request, Response } from "express";
 
 const router = Router();
-const toNum = (v: unknown, def = 0) => (Number.isFinite(Number(v)) ? Number(v) : def);
 
-router.get("/", async (_req, res) => {
-  try {
-    const items = await prisma.expense.findMany({ orderBy: { date: "desc" } });
-    res.json(items);
-  } catch (e) { res.status(500).json({ error: "INTERNAL_ERROR" }); }
+// ————— Helpers —————
+function requireUserId(req: Request, res: Response): string | undefined {
+  const userId = req.header("x-user-id");
+  if (!userId) {
+    res.status(401).json({ error: "NO_USER" });
+    return;
+  }
+  return userId;
+}
+function parseNum(v: any, d: number) {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : d;
+}
+function parseDate(v?: string) {
+  if (!v) return undefined;
+  const t = new Date(v);
+  return isNaN(+t) ? undefined : t;
+}
+function toCSV(rows: any[]): string {
+  if (!rows.length) return "id,label,category,amount,tvaRate,date,receiptUrl\n";
+  const cols = ["id","label","category","amount","tvaRate","date","receiptUrl"];
+  const esc = (s: any) => `"${String(s ?? "").replaceAll('"','""')}"`;
+  const head = cols.join(",");
+  const body = rows.map(r => cols.map(c => esc(r[c])).join(",")).join("\n");
+  return `${head}\n${body}\n`;
+}
+
+// ————— Upload storage —————
+const uploadRoot = path.join(process.cwd(), "uploads", "receipts");
+fs.mkdirSync(uploadRoot, { recursive: true });
+const storage = multer.diskStorage({
+  destination: (_req, _file, cb) => cb(null, uploadRoot),
+  filename: (_req, file, cb) => {
+    const safe = file.originalname.replace(/[^\w.\-]+/g, "_");
+    cb(null, `${Date.now()}_${safe}`);
+  },
+});
+const upload = multer({ storage });
+
+// ————— LIST (search + filters + pagination) —————
+// GET /api/expenses?category=&q=&from=&to=&page=&limit=
+router.get("/", async (req, res) => {
+  const userId = requireUserId(req, res);
+  if (!userId) return;
+
+  const { category, q, from, to } = req.query as {
+    category?: string; q?: string; from?: string; to?: string;
+  };
+  const page = Math.max(1, parseInt(String((req.query as any).page ?? "1"), 10));
+  const limit = Math.min(100, Math.max(1, parseInt(String((req.query as any).limit ?? "20"), 10)));
+  const skip = (page - 1) * limit;
+
+  const where: any = { userId };
+  if (category) where.category = category;
+  if (q) {
+    where.OR = [
+      { label: { contains: q, mode: "insensitive" } },
+      { category: { contains: q, mode: "insensitive" } },
+    ];
+  }
+  const gte = parseDate(from);
+  const lte = parseDate(to);
+  if (gte || lte) where.date = { ...(gte ? { gte } : {}), ...(lte ? { lte } : {}) };
+
+  const [total, items] = await Promise.all([
+    prisma.expense.count({ where }),
+    prisma.expense.findMany({
+      where,
+      orderBy: { date: "desc" },
+      skip,
+      take: limit,
+    }),
+  ]);
+
+  res.json({ items, total, page, limit });
 });
 
-router.get("/stats", async (_req, res) => {
-  try {
-    const now = new Date();
-    const start = new Date(now.getFullYear(), now.getMonth(), 1);
-    const end = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-    const [sum, withReceipt, withoutReceipt] = await Promise.all([
-      prisma.expense.aggregate({ _sum: { amount: true }, where: { date: { gte: start, lt: end } } }),
-      prisma.expense.count({ where: { date: { gte: start, lt: end }, receiptUrl: { not: null } } }),
-      prisma.expense.count({
-        where: { date: { gte: start, lt: end }, OR: [{ receiptUrl: null }, { receiptUrl: "" }] }
-      }),
-    ]);
-    res.json({ monthTotal: Number(sum._sum.amount ?? 0), withReceipt, withoutReceipt });
-  } catch (e) { res.status(500).json({ error: "INTERNAL_ERROR" }); }
+// ————— GET one —————
+router.get("/:id", async (req, res) => {
+  const userId = requireUserId(req, res);
+  if (!userId) return;
+
+  const exp = await prisma.expense.findFirst({
+    where: { id: req.params.id, userId },
+  });
+  if (!exp) return res.status(404).json({ error: "NOT_FOUND" });
+  res.json(exp);
 });
 
-router.post("/", async (req, res) => {
+// ————— CREATE —————
+// 1) JSON: { label, category, amount, tvaRate?, date? }
+// 2) multipart/form-data (avec "receipt")
+router.post("/", upload.single("receipt"), async (req, res) => {
+  const userId = requireUserId(req, res);
+  if (!userId) return;
+
+  // si multipart → champs dans req.body + fichier
+  const isMultipart = req.is("multipart/form-data");
+  const body = isMultipart ? req.body : (await (async () => req.body)());
+  const file = (req as any).file as Express.Multer.File | undefined;
+
+  const { label, category, amount, tvaRate, date } = body ?? {};
   try {
-    const b = req.body ?? {};
-    if (!b.label || !b.category || !b.userId) return res.status(400).json({ error: "MISSING_FIELDS" });
-    const data = {
-      label: String(b.label),
-      category: String(b.category),
-      amount: toNum(b.amount),
-      tvaRate: b.tvaRate == null ? null : toNum(b.tvaRate),
-      date: b.date ? new Date(b.date) : new Date(),
-      receiptUrl: b.receiptUrl ?? null,
-      userId: String(b.userId),
-    };
-    const exp = await prisma.expense.create({ data });
-    res.status(201).json(exp);
-  } catch (e) { res.status(500).json({ error: "INTERNAL_ERROR" }); }
+    const created = await prisma.expense.create({
+      data: {
+        label,
+        category,
+        amount: parseNum(amount, 0),
+        tvaRate: tvaRate != null ? parseNum(tvaRate, 0) : null,
+        date: date ? new Date(date) : new Date(),
+        userId,
+        ...(file ? { receiptUrl: `/uploads/receipts/${file.filename}` } : {}),
+      },
+    });
+    res.status(201).json(created);
+  } catch (e: any) {
+    res.status(400).json({ error: e?.message ?? "CREATE_FAILED" });
+  }
 });
 
-router.patch("/:id", async (req, res) => {
+// ————— UPDATE —————
+router.put("/:id", async (req, res) => {
+  const userId = requireUserId(req, res);
+  if (!userId) return;
+
+  const { label, category, amount, tvaRate, date } = req.body ?? {};
   try {
-    const { id } = req.params;
-    const b = req.body ?? {};
-    const data: any = {};
-    if (b.label !== undefined) data.label = String(b.label);
-    if (b.category !== undefined) data.category = String(b.category);
-    if (b.amount !== undefined) data.amount = toNum(b.amount);
-    if (b.tvaRate !== undefined) data.tvaRate = b.tvaRate == null ? null : toNum(b.tvaRate);
-    if (b.date !== undefined) data.date = new Date(b.date);
-    if (b.receiptUrl !== undefined) data.receiptUrl = b.receiptUrl ?? null;
-    const exp = await prisma.expense.update({ where: { id }, data });
-    res.json(exp);
-  } catch (e) { res.status(500).json({ error: "INTERNAL_ERROR" }); }
+    const updated = await prisma.expense.update({
+      where: { id: req.params.id },
+      data: {
+        ...(label != null ? { label } : {}),
+        ...(category != null ? { category } : {}),
+        ...(amount != null ? { amount: parseNum(amount, 0) } : {}),
+        ...(tvaRate != null ? { tvaRate: parseNum(tvaRate, 0) } : {}),
+        ...(date ? { date: new Date(date) } : {}),
+      },
+    });
+    res.json(updated);
+  } catch (e: any) {
+    res.status(400).json({ error: e?.message ?? "UPDATE_FAILED" });
+  }
 });
 
+// ————— DELETE —————
 router.delete("/:id", async (req, res) => {
+  const userId = requireUserId(req, res);
+  if (!userId) return;
+
   try {
     await prisma.expense.delete({ where: { id: req.params.id } });
-    res.json({ ok: true });
-  } catch (e) { res.status(500).json({ error: "INTERNAL_ERROR" }); }
+    res.status(204).end();
+  } catch (e: any) {
+    res.status(404).json({ error: "NOT_FOUND" });
+  }
+});
+
+// ————— Upload / Remplacer justificatif —————
+router.post("/:id/receipt", upload.single("receipt"), async (req, res) => {
+  const userId = requireUserId(req, res);
+  if (!userId) return;
+
+  const file = (req as any).file as Express.Multer.File | undefined;
+  if (!file) return res.status(400).json({ error: "NO_FILE" });
+
+  const updated = await prisma.expense.update({
+    where: { id: req.params.id },
+    data: { receiptUrl: `/uploads/receipts/${file.filename}` },
+  });
+  res.json(updated);
+});
+
+// ————— Télécharger justificatif —————
+router.get("/:id/receipt", async (req, res) => {
+  const userId = requireUserId(req, res);
+  if (!userId) return;
+
+  const exp = await prisma.expense.findFirst({ where: { id: req.params.id, userId } });
+  if (!exp?.receiptUrl) return res.status(404).json({ error: "NO_RECEIPT" });
+
+  const filePath = path.join(process.cwd(), exp.receiptUrl.replace(/^\//, ""));
+  if (!fs.existsSync(filePath)) return res.status(404).json({ error: "FILE_MISSING" });
+
+  res.sendFile(filePath);
+});
+
+// ————— EXPORT CSV —————
+router.get("/export.csv", async (req, res) => {
+  const userId = requireUserId(req, res);
+  if (!userId) return;
+
+  const rows = await prisma.expense.findMany({
+    where: { userId },
+    orderBy: { date: "desc" },
+  });
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="expenses.csv"`);
+  res.send(toCSV(rows));
 });
 
 export default router;

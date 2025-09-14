@@ -1,18 +1,42 @@
-
+// core/src/server.ts
+import "dotenv/config";
 import express from "express";
 import cors from "cors";
-import invoicesRouter from "./routes/invoices";
-import expensesRouter from "./routes/expenses";
+import cookieParser from "cookie-parser";
+import { signUpEmail, signInEmail, getSession } from "./auth-simple";
 
 const app = express();
-app.use(cors({ origin: "http://localhost:3000", credentials: true }));
+
+app.set("trust proxy", 1);
+
+const ORIGINS = ["http://localhost:3000", "http://127.0.0.1:3000"];
+app.use(cors({
+  origin: (origin, cb) => {
+    if (!origin || ORIGINS.includes(origin)) return cb(null, true);
+    return cb(new Error(`Origin non autorisé: ${origin}`));
+  },
+  credentials: true,
+}));
+app.use(cookieParser());
 app.use(express.json());
 
-app.get("/api/health", (_req, res) => res.json({ ok: true }));
-app.use("/api/invoices", invoicesRouter);
-app.use("/api/expenses", expensesRouter);
+// --- Auth minimaliste ---
+app.get("/auth/get-session", getSession);
+app.post("/auth/sign-up/email", signUpEmail);
+app.post("/auth/sign-in/email", signInEmail);
+// -------------------------
 
-const PORT = Number(process.env.PORT || 4000);
-app.listen(PORT, "0.0.0.0", () => {
-  console.log(`✅ Core API on http://127.0.0.1:${PORT}`);
+app.get("/healthz", (_req, res) => res.json({ ok: true }));
+
+app.post("/auth/sign-out", (_req, res) => {
+  res.setHeader(
+    "Set-Cookie",
+    "session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax"
+  );
+  res.json({ ok: true });
+});
+
+const PORT = Number(process.env.CORE_PORT || 4000);
+app.listen(PORT, () => {
+  console.log(`Core listening on http://localhost:${PORT}`);
 });
