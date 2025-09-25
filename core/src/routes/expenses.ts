@@ -1,3 +1,4 @@
+//core/src/routes/expenses.ts
 import { Router } from "express";
 import { prisma } from "../prisma";
 import multer from "multer";
@@ -46,6 +47,20 @@ const storage = multer.diskStorage({
 });
 const upload = multer({ storage });
 
+// ————— EXPORT CSV —————
+router.get("/export.csv", async (req, res) => {
+  const userId = requireUserId(req, res);
+  if (!userId) return;
+
+  const rows = await prisma.expense.findMany({
+    where: { userId },
+    orderBy: { date: "desc" },
+  });
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="expenses.csv"`);
+  res.send(toCSV(rows));
+});
+
 // ————— LIST (search + filters + pagination) —————
 // GET /api/expenses?category=&q=&from=&to=&page=&limit=
 router.get("/", async (req, res) => {
@@ -83,6 +98,39 @@ router.get("/", async (req, res) => {
 
   res.json({ items, total, page, limit });
 });
+
+// --- STATS ---
+// GET /expenses/stats  -> { total: number, month: number, count: number }
+router.get("/stats", async (req, res) => {
+  const userId = requireUserId(req, res);
+  if (!userId) return;
+
+  const now = new Date();
+  const startMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  const endMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
+
+  const [all, month] = await Promise.all([
+    prisma.expense.aggregate({
+      _sum: { amount: true },
+      _count: { _all: true },
+      where: { userId }
+    }),
+    prisma.expense.aggregate({
+      _sum: { amount: true },
+      where: {
+        userId,
+        date: { gte: startMonth, lte: endMonth }
+      }
+    }),
+  ]);
+
+  const total = Number(all._sum.amount ?? 0);
+  const count = all._count._all ?? 0;
+  const monthTotal = Number(month._sum.amount ?? 0);
+
+  res.json({ total, month: monthTotal, count });
+});
+
 
 // ————— GET one —————
 router.get("/:id", async (req, res) => {
@@ -192,18 +240,5 @@ router.get("/:id/receipt", async (req, res) => {
   res.sendFile(filePath);
 });
 
-// ————— EXPORT CSV —————
-router.get("/export.csv", async (req, res) => {
-  const userId = requireUserId(req, res);
-  if (!userId) return;
-
-  const rows = await prisma.expense.findMany({
-    where: { userId },
-    orderBy: { date: "desc" },
-  });
-  res.setHeader("Content-Type", "text/csv; charset=utf-8");
-  res.setHeader("Content-Disposition", `attachment; filename="expenses.csv"`);
-  res.send(toCSV(rows));
-});
 
 export default router;

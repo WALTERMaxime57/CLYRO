@@ -5,7 +5,7 @@
  * (il ajoute x-user-id depuis la session BetterAuth et gère CORS)
  */
 export function appApiBase() {
-  return "/api/app";
+  return "/api/core";
 }
 
 /**

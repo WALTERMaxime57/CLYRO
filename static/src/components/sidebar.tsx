@@ -12,7 +12,7 @@ const navItems = [
 ];
 
 function apiBase() {
-  return process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api";
+  return "/api/core"; // proxy Next.js vers Core
 }
 
 export default function Sidebar() {

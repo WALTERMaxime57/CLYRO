@@ -23,12 +23,27 @@ export default function ExpensesCalendar() {
 
   useEffect(() => {
     (async () => {
-      const r = await fetch(`/api/core/expenses/by-day?from=${range.from}&to=${range.to}`);
-      const j = r.ok ? await r.json() : {};
-      setTotals(j);
+      const r = await fetch(`/api/core/expenses?from=${range.from}&to=${range.to}`);
+      const j = r.ok ? await r.json() : { items: [] };
+      const items = j.items ?? [];
+      const map: Record<string, number> = {};
+      for (const e of items) {
+        const iso = new Date(e.date).toISOString().slice(0,10);
+        map[iso] = (map[iso] ?? 0) + Number(e.amount || 0);
+      }
+      setTotals(map);
+      // on mémorise toute la période pour ouvrir un jour sans second appel
+      setDayItems(items);
     })();
   }, [range]);
-
+  
+  async function openDay(d: Date) {
+    const iso = d.toISOString().slice(0,10);
+    const list = dayItems.filter((e:any)=> e.date && e.date.slice(0,10) === iso);
+    setDayItems(list);
+    setDayOpen(iso);
+  }
+  
   function prevMonth() {
     const m = new Date(month);
     m.setMonth(month.getMonth() - 1);
@@ -54,13 +69,6 @@ export default function ExpensesCalendar() {
     return res;
   }, [month]);
 
-  async function openDay(d: Date) {
-    const iso = d.toISOString().slice(0,10);
-    const r = await fetch(`/api/core/expenses/day/${iso}`);
-    const list = r.ok ? await r.json() : [];
-    setDayItems(list);
-    setDayOpen(iso);
-  }
 
   return (
     <div className="rounded-xl border bg-white p-4">

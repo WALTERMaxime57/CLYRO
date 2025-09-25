@@ -1,87 +1,97 @@
+// static/src/components/auth/AuthButton.tsx
 "use client";
 
-import { useRef, useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { api, useSession } from "@/lib/auth-client";
-import LoginModal from "./LoginModal";
+import { useState } from "react";
 
 export default function AuthButton() {
-  const { data: session, loading, refresh } = useSession();
-  const [open, setOpen] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
+  const router = useRouter();
+  const { data, loading, refresh } = useSession();
+  const [signingOut, setSigningOut] = useState(false);
 
-  useEffect(() => {
-    function onDoc(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) {
-        setMenuOpen(false);
-      }
-    }
-    if (menuOpen) document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
-  }, [menuOpen]);
-
-  // Non connecté
-  if (!loading && !session) {
+  if (loading) {
     return (
-      <>
+      <div className="h-9 w-24 rounded-lg bg-gray-200 animate-pulse" aria-label="Chargement…" />
+    );
+  }
+
+  const user = data?.user;
+  if (!user) {
+    return (
+      <div className="flex items-center gap-2">
         <button
-          onClick={() => setOpen(true)}
-          className="rounded-lg bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 text-sm font-medium"
+          onClick={() => router.push("/signin")}
+          className="rounded-lg border px-3 py-2 text-sm hover:bg-gray-50"
         >
           Se connecter
         </button>
-        <LoginModal
-          open={open}
-          onClose={async () => {
-            setOpen(false);
-            await refresh(); // après fermeture, tente de recharger la session
-          }}
-        />
-      </>
+        <button
+          onClick={() => router.push("/signup")}
+          className="rounded-lg bg-blue-600 px-3 py-2 text-sm text-white hover:bg-blue-700"
+        >
+          Créer un compte
+        </button>
+      </div>
     );
   }
 
-  // Loading (très simple)
-  if (loading) {
-    return (
-      <div className="h-9 w-24 rounded-lg bg-gray-200 animate-pulse" />
-    );
-  }
+  const initials =
+    (user.name?.match(/\b\w/g)?.join("") || user.email?.[0] || "?").slice(0, 2).toUpperCase();
 
-  const name = session?.user?.name ?? "Utilisateur";
-  const email = session?.user?.email ?? "";
+  async function signOut() {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await api.signOut();
+      await refresh();
+      router.replace("/");
+      router.refresh();
+    } finally {
+      setSigningOut(false);
+    }
+  }
 
   return (
-    <div className="relative" ref={ref}>
-      <button
-        onClick={() => setMenuOpen(v => !v)}
-        className="flex items-center gap-2 rounded-full px-3 py-2 hover:bg-gray-100"
-      >
-        <div className="h-8 w-8 rounded-full bg-blue-600 text-white grid place-items-center text-sm font-semibold">
-          {name.charAt(0).toUpperCase()}
-        </div>
-        <span className="text-sm text-gray-900">{name}</span>
+    <div className="relative group">
+      <button className="flex items-center gap-2 rounded-lg border px-2 py-1 hover:bg-gray-50">
+        <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-blue-600 text-xs font-medium text-white">
+          {initials}
+        </span>
+        <span className="hidden sm:inline text-sm">{user.name || user.email}</span>
+        <svg className="h-4 w-4 text-gray-500" viewBox="0 0 20 20" fill="currentColor">
+          <path d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 111.06 1.06l-4.24 4.24a.75.75 0 01-1.06 0L5.21 8.29a.75.75 0 01.02-1.08z"/>
+        </svg>
       </button>
-
-      {menuOpen && (
-        <div className="absolute right-0 mt-2 w-56 rounded-xl border bg-white shadow-lg z-50">
-          <div className="px-4 py-3">
-            <div className="text-sm font-medium text-gray-900">{name}</div>
-            <div className="text-xs text-gray-500">{email}</div>
-          </div>
-          <div className="h-px bg-gray-100" />
-          <button
-            onClick={async () => {
-              await api.signOut();
-              setMenuOpen(false);
-              await refresh();
-            }}
-            className="w-full text-left px-4 py-2 text-sm hover:bg-gray-50"
-          >
-            Déconnexion
-          </button>
-        </div>
-      )}
+      <div className="invisible absolute right-0 z-50 mt-2 w-56 rounded-xl border bg-white p-2 shadow-md group-hover:visible">
+        <MenuItem onClick={() => router.push("/dashboard")}>Dashboard</MenuItem>
+        <MenuItem onClick={() => router.push("/invoices")}>Factures</MenuItem>
+        <MenuItem onClick={() => router.push("/expenses")}>Dépenses</MenuItem>
+        <hr className="my-2" />
+        <MenuItem onClick={signOut} disabled={signingOut}>
+          {signingOut ? "Déconnexion…" : "Se déconnecter"}
+        </MenuItem>
+      </div>
     </div>
+  );
+}
+
+function MenuItem({
+  children,
+  onClick,
+  disabled,
+}: {
+  children: React.ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-gray-50 disabled:opacity-60"
+    >
+      {children}
+    </button>
   );
 }

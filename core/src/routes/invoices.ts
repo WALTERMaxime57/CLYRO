@@ -1,9 +1,25 @@
+//core/src/routes/invoices.ts
 import { Router } from "express";
 import { prisma } from "../prisma";
 import PDFDocument from "pdfkit";
 import type { Request, Response } from "express";
 
 const router = Router();
+
+// ————— EXPORT CSV —————
+router.get("/export.csv", async (req, res) => {
+  const userId = requireUserId(req, res);
+  if (!userId) return;
+
+  const rows = await prisma.invoice.findMany({
+    where: { userId },
+    orderBy: { issuedAt: "desc" },
+  });
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="invoices.csv"`);
+  res.send(toCSV(rows));
+});
+
 
 // ————— Helpers —————
 function requireUserId(req: Request, res: Response): string | undefined {
@@ -69,6 +85,39 @@ router.get("/", async (req, res) => {
 
   res.json({ items, total, page, limit });
 });
+
+// --- STATS ---
+// GET /expenses/stats  -> { total: number, month: number, count: number }
+router.get("/stats", async (req, res) => {
+  const userId = requireUserId(req, res);
+  if (!userId) return;
+
+  const now = new Date();
+  const startMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  const endMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
+
+  const [all, month] = await Promise.all([
+    prisma.expense.aggregate({
+      _sum: { amount: true },
+      _count: { _all: true },
+      where: { userId }
+    }),
+    prisma.expense.aggregate({
+      _sum: { amount: true },
+      where: {
+        userId,
+        date: { gte: startMonth, lte: endMonth }
+      }
+    }),
+  ]);
+
+  const total = Number(all._sum.amount ?? 0);
+  const count = all._count._all ?? 0;
+  const monthTotal = Number(month._sum.amount ?? 0);
+
+  res.json({ total, month: monthTotal, count });
+});
+
 
 // ————— GET one —————
 router.get("/:id", async (req, res) => {
@@ -204,20 +253,6 @@ router.delete("/:id", async (req, res) => {
   } catch (e: any) {
     res.status(404).json({ error: "NOT_FOUND" });
   }
-});
-
-// ————— EXPORT CSV —————
-router.get("/export.csv", async (req, res) => {
-  const userId = requireUserId(req, res);
-  if (!userId) return;
-
-  const rows = await prisma.invoice.findMany({
-    where: { userId },
-    orderBy: { issuedAt: "desc" },
-  });
-  res.setHeader("Content-Type", "text/csv; charset=utf-8");
-  res.setHeader("Content-Disposition", `attachment; filename="invoices.csv"`);
-  res.send(toCSV(rows));
 });
 
 // ————— PDF —————

@@ -28,7 +28,7 @@ export default function Modal({
         <div className={`rounded-2xl border bg-white shadow-xl ${className ?? ""}`}>
           <div className="flex items-center justify-between px-6 py-4 border-b">
             <h3 className="modal-title">{title}</h3>
-            <button onClick={onClose} className="text-gray-500 hover:text--700">✕</button>
+            <button onClick={onClose} className="text-gray-500 hover:text-700">✕</button>
           </div>
           <div className="p-6">{children}</div>
         </div>

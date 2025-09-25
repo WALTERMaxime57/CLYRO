@@ -46,7 +46,7 @@ export default function OnboardingClient({
 
   async function saveProfile(e: React.FormEvent) {
     e.preventDefault();
-    const r = await fetch("/api/onboarding/profile", {
+    const r = await fetch("/api/core/user/profile", { // ⬅️ proxy vers Core
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
@@ -60,7 +60,7 @@ export default function OnboardingClient({
 
   async function savePassword(e: React.FormEvent) {
     e.preventDefault();
-    const r = await fetch("/api/onboarding/password", {
+    const r = await fetch("/api/core/user/password", { // ⬅️ proxy vers Core
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ password: pwd }),

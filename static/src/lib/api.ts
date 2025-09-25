@@ -8,7 +8,8 @@ const CORE_URL = process.env.CORE_PUBLIC_URL      ?? "http://localhost:4000";
 /** Construit une URL absolue pour appeler l’API App (le proxy /api/core) */
 function appUrl(path: string) {
   const p = path.startsWith("/") ? path : `/${path}`;
-  return `${APP_URL}/api/core${p}`;
+  // URL relative → évite les soucis d’APP_URL en dev
+  return `/api/core${p}`;
 }
 
 /** GET côté **Server Component** (ou route server) avec garde-fou */

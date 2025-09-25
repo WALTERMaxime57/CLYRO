@@ -1,10 +1,10 @@
+// core/src/routes/user.ts
 import { Router, type Request, type Response } from "express";
 import bcrypt from "bcryptjs";
 import { prisma } from "../prisma";
 
 const router = Router();
 
-// --- Helper pour récupérer l'userId depuis l'en-tête ---
 function requireUserId(req: Request): string {
   const userId = req.headers["x-user-id"];
   if (!userId || typeof userId !== "string") {
@@ -15,10 +15,7 @@ function requireUserId(req: Request): string {
   return userId;
 }
 
-/**
- * POST /api/user/profile
- * Met à jour le profil utilisateur (nom, société, siret, devise, pays) et marque profileCompleted=true.
- */
+// POST /api/user/profile
 router.post("/profile", async (req: Request, res: Response) => {
   try {
     const userId = requireUserId(req);
@@ -30,7 +27,6 @@ router.post("/profile", async (req: Request, res: Response) => {
       country?: string;
     };
 
-    // Construire dynamiquement le payload "data" pour n'envoyer que les champs fournis
     const data: Record<string, any> = { profileCompleted: true };
     if (typeof name === "string") data.name = name;
     if (typeof company === "string") data.company = company;
@@ -41,42 +37,66 @@ router.post("/profile", async (req: Request, res: Response) => {
     const user = await prisma.user.update({
       where: { id: userId },
       data,
-      include: { password: { select: { id: true } } }, // pour renvoyer passwordSet
+      select: { id: true, email: true, name: true, company: true, siret: true, currency: true, country: true, profileCompleted: true }
     });
 
-    const { password, ...safeUser } = user;
-    const passwordSet = !!password;
+    // déduire passwordSet via credential
+    const account = await prisma.account.findFirst({
+      where: { userId, provider: "credential", providerId: "credential" },
+      select: { id: true },
+    });
+    let passwordSet = false;
+    if (account) {
+      const cred = await prisma.credential.findUnique({
+        where: { providerId_accountId: { providerId: "credential", accountId: account.id } },
+        select: { id: true },
+      });
+      passwordSet = !!cred;
+    }
 
-    res.json({ ok: true, user: { ...safeUser, passwordSet } });
+    res.json({ ok: true, user: { ...user, passwordSet } });
   } catch (e: any) {
     res.status(e?.status ?? 400).json({ error: e?.message ?? "PROFILE_FAILED" });
   }
 });
 
-/**
- * POST /api/user/password
- * Crée ou met à jour le mot de passe (via le modèle Password).
- * Body: { password: string }
- */
+// POST /api/user/password  { password }
 router.post("/password", async (req: Request, res: Response) => {
   try {
     const userId = requireUserId(req);
     const { password } = (req.body ?? {}) as { password?: string };
-
     if (!password || password.length < 8) {
       return res.status(400).json({ error: "PASSWORD_TOO_SHORT" });
     }
 
-    const hash = await bcrypt.hash(password, 10);
-
-    // Upsert sur la table Password (1–1 avec User)
-    await prisma.password.upsert({
-      where: { userId },
-      update: { hash },
-      create: { userId, hash },
+    // ensure account exists
+    const account = await prisma.account.upsert({
+      where: {
+        // unique composite in your schema is [provider, providerId, userId]
+        provider_providerId_userId: {
+          provider: "credential",
+          providerId: "credential",
+          userId,
+        },
+      },
+      update: {},
+      create: {
+        userId,
+        provider: "credential",
+        providerId: "credential",
+      },
+      select: { id: true },
     });
 
-    // Retourner un état minimal + flag passwordSet
+    const hash = await bcrypt.hash(password, 10);
+
+    // upsert credential by (providerId, accountId)
+    await prisma.credential.upsert({
+      where: { providerId_accountId: { providerId: "credential", accountId: account.id } },
+      update: { password: hash },
+      create: { userId, accountId: account.id, providerId: "credential", password: hash },
+    });
+
     const user = await prisma.user.findUnique({
       where: { id: userId },
       select: { id: true, email: true, name: true },

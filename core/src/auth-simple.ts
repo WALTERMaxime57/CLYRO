@@ -1,11 +1,10 @@
 // core/src/auth-simple.ts
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "./prisma"
 import type { Request, Response } from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { parse as parseCookie, serialize as serializeCookie } from "cookie";
 
-const prisma = new PrismaClient();
 const JWT_SECRET = process.env.BETTER_AUTH_SECRET || "dev-secret-change-me";
 const COOKIE_NAME = "session";
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 7; // 7 jours
@@ -136,5 +135,17 @@ export async function getSession(req: Request, res: Response) {
   } catch (e: any) {
     console.error("[auth-simple] getSession error:", e);
     return res.status(500).json(null);
+  }
+}
+
+export async function checkEmail(req: Request, res: Response) {
+  try {
+    const email = String((req.query as any)?.email || "").trim().toLowerCase();
+    if (!email) return res.status(400).json({ ok: false, exists: false, error: "EMAIL_REQUIRED" });
+
+    const existing = await prisma.user.findUnique({ where: { email } });
+    res.json({ ok: true, exists: !!existing });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, exists: false });
   }
 }

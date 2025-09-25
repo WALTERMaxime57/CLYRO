@@ -1,59 +1,51 @@
+// static/src/app/(app)/expenses/editexpenses.tsx
 "use client";
 
-import { useState } from "react";
-import Modal from "../../../components/modal";
-import InputFloat from "../../../components/ui/inputfloat";
+import { useMemo, useState } from "react";
+
+type Expense = {
+  id: string;
+  label: string;
+  category: string;
+  amount: number;
+  tvaRate?: number | null;
+  date: string; // ISO
+};
 
 export default function EditExpenseModal({
-  expense,
-  apiBase,
+  open,
   onClose,
+  expense,
+  apiBase = "/api/core",
   onSaved,
 }: {
-  expense: {
-    id: string;
-    label: string;
-    category: string;
-    amount: number;
-    tvaRate?: number | null;
-    date?: string;
-  };
-  apiBase: string;
+  open: boolean;
   onClose: () => void;
-  onSaved: () => void;
+  expense: Expense;
+  apiBase?: string;
+  onSaved?: (updated: Expense) => void;
 }) {
-  const [loading, setLoading] = useState(false);
-  const [f, setF] = useState({
-    label: expense.label,
-    category: expense.category,
-    amount: String(expense.amount),
-    tvaRate: expense.tvaRate == null ? "" : String(expense.tvaRate),
-    date: expense.date ? expense.date.slice(0, 10) : new Date().toISOString().slice(0, 10),
-  });
-  const [errors, setErrors] = useState<{ [k: string]: string }>({});
-  const [apiError, setApiError] = useState<string | null>(null);
+  const initial = useMemo(
+    () => ({
+      label: expense.label ?? "",
+      category: expense.category ?? "",
+      amount: String(expense.amount ?? 0),
+      tvaRate: expense.tvaRate == null ? "" : String(expense.tvaRate),
+      date: expense.date?.slice(0, 10) ?? new Date().toISOString().slice(0, 10),
+    }),
+    [expense]
+  );
 
-  function validate() {
-    const e: typeof errors = {};
-    if (!f.label.trim()) e.label = "Libellé requis";
-    if (!f.category.trim()) e.category = "Catégorie requise";
-    const amt = Number(f.amount);
-    if (!(amt > 0)) e.amount = "Montant invalide";
-    if (!f.date) e.date = "Date requise";
-    const tva = f.tvaRate === "" ? null : Number(f.tvaRate);
-    if (tva != null && (tva < 0 || tva > 100)) e.tvaRate = "TVA entre 0 et 100";
-    setErrors(e);
-    return Object.keys(e).length === 0;
-  }
+  const [f, setF] = useState(initial);
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!validate()) return;
-    setLoading(true);
-    setApiError(null);
+  async function submit() {
+    setSaving(true);
+    setErr(null);
     try {
       const res = await fetch(`${apiBase}/expenses/${expense.id}`, {
-        method: "PATCH",
+        method: "PUT", // ✅ Core attend PUT
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           label: f.label.trim(),
@@ -63,38 +55,128 @@ export default function EditExpenseModal({
           date: f.date,
         }),
       });
-      if (!res.ok) throw new Error(await res.text());
-      onSaved();
-    } catch (err: any) {
-      setApiError(err.message ?? "Erreur inconnue");
+      if (!res.ok) {
+        const t = await res.text().catch(() => "");
+        throw new Error(t || `Update failed (${res.status})`);
+      }
+      const updated = (await res.json()) as Expense;
+      onSaved?.(updated);
+      onClose();
+    } catch (e: any) {
+      setErr(e?.message || "Erreur lors de l’enregistrement.");
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
   }
 
-  return (
-    <Modal title="Modifier la dépense">
-      {apiError && (
-        <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-          {apiError}
-        </div>
-      )}
-      <form onSubmit={submit} className="space-y-4">
-        <InputFloat label="Libellé" value={f.label} onChange={(e) => setF({ ...f, label: e.target.value })} error={errors.label} />
-        <InputFloat label="Catégorie" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} error={errors.category} />
-        <div className="grid grid-cols-2 gap-4">
-          <InputFloat label="Montant (€)" type="number" inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} error={errors.amount} />
-          <InputFloat label="TVA (%) — optionnel" type="number" inputMode="decimal" value={f.tvaRate} onChange={(e) => setF({ ...f, tvaRate: e.target.value })} error={errors.tvaRate} />
-        </div>
-        <InputFloat label="Date" type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} error={errors.date} />
+  if (!open) return null;
 
-        <div className="flex items-center justify-end gap-2 pt-2">
-          <button type="button" onClick={onClose} className="rounded-full border border-gray-300 bg-white px-4 py-2 text-sm hover:bg-gray-50">Annuler</button>
-          <button disabled={loading} className="rounded-full bg-blue-600 px-5 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 disabled:opacity-50">
-            {loading ? "Enregistrement…" : "Enregistrer"}
+  return (
+    <Modal open={open} onClose={onClose} title="Modifier la dépense">
+      <div className="space-y-3">
+        <Field label="Libellé">
+          <input
+            className="w-full rounded-lg border px-3 py-2"
+            value={f.label}
+            onChange={(e) => setF((s) => ({ ...s, label: e.target.value }))}
+          />
+        </Field>
+
+        <Field label="Catégorie">
+          <input
+            className="w-full rounded-lg border px-3 py-2"
+            value={f.category}
+            onChange={(e) => setF((s) => ({ ...s, category: e.target.value }))}
+          />
+        </Field>
+
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Montant (€)">
+            <input
+              type="number"
+              step="0.01"
+              className="w-full rounded-lg border px-3 py-2"
+              value={f.amount}
+              onChange={(e) => setF((s) => ({ ...s, amount: e.target.value }))}
+            />
+          </Field>
+          <Field label="TVA (%)">
+            <input
+              type="number"
+              step="0.01"
+              className="w-full rounded-lg border px-3 py-2"
+              value={f.tvaRate}
+              onChange={(e) => setF((s) => ({ ...s, tvaRate: e.target.value }))}
+              placeholder="ex: 20"
+            />
+          </Field>
+        </div>
+
+        <Field label="Date">
+          <input
+            type="date"
+            className="w-full rounded-lg border px-3 py-2"
+            value={f.date}
+            onChange={(e) => setF((s) => ({ ...s, date: e.target.value }))}
+          />
+        </Field>
+
+        {err && <div className="text-sm text-red-600">{err}</div>}
+
+        <div className="flex justify-end gap-2 pt-2">
+          <button className="rounded-lg border px-3 py-2" onClick={onClose} disabled={saving}>
+            Annuler
+          </button>
+          <button
+            className="rounded-lg bg-blue-600 text-white px-4 py-2 disabled:opacity-60"
+            onClick={submit}
+            disabled={saving}
+          >
+            {saving ? "Enregistrement..." : "Enregistrer"}
           </button>
         </div>
-      </form>
+      </div>
     </Modal>
+  );
+}
+
+/** Petit wrapper pour le layout */
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="block">
+      <div className="text-xs text-gray-600 mb-1">{label}</div>
+      {children}
+    </label>
+  );
+}
+
+/** Modal light : on suppose que tu as déjà un composant global <Modal/> avec cette API.
+ *  Si ce n'est pas le cas, remplace par ton composant actuel. */
+function Modal({
+  open,
+  onClose,
+  title,
+  children,
+  className,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title?: string;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/40">
+      <div className={`w-full max-w-lg rounded-xl bg-white p-4 ${className || ""}`}>
+        <div className="flex items-center justify-between border-b pb-3">
+          <div className="font-semibold">{title ?? "Modal"}</div>
+          <button onClick={onClose} className="text-gray-500 hover:text-gray-700">
+            ✕
+          </button>
+        </div>
+        <div className="pt-3">{children}</div>
+      </div>
+    </div>
   );
 }

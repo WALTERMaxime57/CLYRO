@@ -12,7 +12,13 @@ export default function CommandPalette() {
   const [open,setOpen] = useState(false);
   const [q,setQ] = useState("");
   const ref = useRef<HTMLDivElement>(null);
-
+  
+  useEffect(() => {
+    function onOpen() { setOpen(true); }
+    window.addEventListener("openCommandPalette", onOpen);
+    return () => window.removeEventListener("openCommandPalette", onOpen);
+  }, []);
+  
   useEffect(()=>{
     function onKey(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase()==="k") { e.preventDefault(); setOpen(true); }

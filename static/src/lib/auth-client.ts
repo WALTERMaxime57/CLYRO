@@ -1,5 +1,6 @@
 // src/lib/auth-client.ts
 "use client";
+const APP_CORE = "/api/core";
 
 type SessionUser = {
   id: string;
@@ -14,7 +15,7 @@ const CORE = process.env.NEXT_PUBLIC_CORE_URL ?? "http://localhost:4000";
 
 export const api = {
   async signUp(email: string, password: string, name?: string) {
-    const r = await fetch(`${CORE}/auth/sign-up/email`, {
+    const r = await fetch(`${APP_CORE}/auth/sign-up/email`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
@@ -29,7 +30,7 @@ export const api = {
   },
 
   async signIn(email: string, password: string) {
-    const r = await fetch(`${CORE}/auth/sign-in/email`, {
+    const r = await fetch(`${APP_CORE}/auth/sign-in/email`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
@@ -44,7 +45,7 @@ export const api = {
   },
 
   async getSession(): Promise<{ data: SessionPayload }> {
-    const r = await fetch(`${CORE}/auth/get-session`, {
+    const r = await fetch(`${APP_CORE}/auth/get-session`, {
       credentials: "include",
       cache: "no-store",
     });
@@ -59,7 +60,7 @@ export const api = {
 
   async signOut() {
     // BetterAuth expose /auth/sign-out (POST)
-    const r = await fetch(`${CORE}/auth/sign-out`, {
+    const r = await fetch(`${APP_CORE}/auth/sign-out`, {
       method: "POST",
       credentials: "include",
     });

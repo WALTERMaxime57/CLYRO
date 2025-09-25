@@ -1,19 +1,18 @@
+// core/src/prisma.ts
 import { PrismaClient } from "@prisma/client";
 
-export const prisma = new PrismaClient({
-  log: ["warn", "error"],
-});
+declare global {
+  // pour éviter les re-init en dev (hot reload)
+  // eslint-disable-next-line no-var
+  var __prisma__: PrismaClient | undefined;
+}
 
-// ⚠️ Pas de $use ici. On monkey-patch UNIQUEMENT credential.create
-const origCreate = (prisma as any).credential?.create?.bind((prisma as any).credential);
+export const prisma =
+  global.__prisma__ ??
+  new PrismaClient({
+    log: ["warn", "error"],
+  });
 
-if (origCreate) {
-  (prisma as any).credential.create = (args: any) => {
-    const data = args?.data ?? {};
-    if (data.provider === undefined || data.provider === null || typeof data.provider !== "string") {
-      data.provider = "credential"; // valeur sûre
-      args = { ...args, data };
-    }
-    return origCreate(args);
-  };
+if (process.env.NODE_ENV !== "production") {
+  global.__prisma__ = prisma;
 }

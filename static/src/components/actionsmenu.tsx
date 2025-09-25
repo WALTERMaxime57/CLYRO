@@ -62,16 +62,16 @@ export default function ActionMenu() {
             📑 Ouvrir les rapports
           </a>
           <button
-            onClick={() => {
-              setOpen(false);
-              // TODO: ouvrir palette ⌘K plus tard
-              alert("Palette de commandes (⌘K) – bientôt !");
-            }}
-            className="w-full text-left block px-4 py-2 hover:bg-gray-50"
-            role="menuitem"
-          >
-            ⌘K Palette de commandes
-          </button>
+  onClick={() => {
+    setOpen(false);
+    window.dispatchEvent(new CustomEvent("openCommandPalette"));
+  }}
+  className="w-full text-left block px-4 py-2 hover:bg-gray-50"
+  role="menuitem"
+>
+  ⌘K Palette de commandes
+</button>
+
         </div>
       </div>
     </div>
