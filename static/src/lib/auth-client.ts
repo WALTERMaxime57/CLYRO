@@ -1,6 +1,4 @@
-// src/lib/auth-client.ts
 "use client";
-const APP_CORE = "/api/core";
 
 type SessionUser = {
   id: string;
@@ -11,14 +9,14 @@ type SessionUser = {
 };
 type SessionPayload = { user: SessionUser } | null;
 
-const CORE = process.env.NEXT_PUBLIC_CORE_URL ?? "http://localhost:4000";
+const APP_CORE = "/api/core"; // ✅ proxy Next → Core
 
 export const api = {
   async signUp(email: string, password: string, name?: string) {
     const r = await fetch(`${APP_CORE}/auth/sign-up/email`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      credentials: "include",
+      credentials: "include", // ✅ cookie écrit sur :3000
       body: JSON.stringify({ email, password, name }),
     });
     if (!r.ok) {
@@ -33,7 +31,7 @@ export const api = {
     const r = await fetch(`${APP_CORE}/auth/sign-in/email`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      credentials: "include",
+      credentials: "include", // ✅ cookie sur :3000
       body: JSON.stringify({ email, password }),
     });
     if (!r.ok) {
@@ -45,6 +43,7 @@ export const api = {
   },
 
   async getSession(): Promise<{ data: SessionPayload }> {
+    // ⚠️ on passe par le proxy, pas direct Core
     const r = await fetch(`${APP_CORE}/auth/get-session`, {
       credentials: "include",
       cache: "no-store",
@@ -59,7 +58,6 @@ export const api = {
   },
 
   async signOut() {
-    // BetterAuth expose /auth/sign-out (POST)
     const r = await fetch(`${APP_CORE}/auth/sign-out`, {
       method: "POST",
       credentials: "include",
@@ -87,7 +85,6 @@ export function useSession() {
     refMounted.current = true;
     refresh();
 
-    // rafraîchit quand l’onglet redevient actif
     const onVis = () => { if (document.visibilityState === "visible") refresh(); };
     document.addEventListener("visibilitychange", onVis);
 
