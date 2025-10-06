@@ -1,30 +1,34 @@
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+// static/src/app/onboarding/page.tsx
+import { headers, cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { prisma } from "../../lib/prisma";
+import OnboardingClient from "./steps";
 
 export default async function OnboardingPage() {
-  const session = await getServerSession(authOptions);
-  if (!session) redirect("/signin");
+  const hdrs = await headers();
+  const cookieStore = await cookies();
 
-  if ((session as any).onboardingCompleted) redirect("/dashboard");
+  const r = await fetch(`${process.env.NEXT_PUBLIC_APP_URL ?? ""}/api/core/auth/get-session`, {
+    headers: {
+      cookie: cookieStore.toString(),
+      "x-forwarded-host": hdrs.get("host") ?? "localhost:3000",
+      accept: "application/json",
+    },
+    cache: "no-store",
+  });
 
-  async function complete() {
-    "use server";
+  const session = r.ok ? await r.json() : null;
+  const user = session?.user;
+  if (!user) redirect("/signin");
 
-    const userId = (await getServerSession(authOptions) as any)?.userId;
-    if (!userId) return;
-    await prisma.user.update({ where: { id: userId }, data: { onboardingCompleted: true } });
-    redirect("/dashboard");
-  }
+  // profileCompleted est fiable (User dans Core). passwordSet n’est pas renvoyé par /auth/get-session → on l’ignore ici.
+  const profileCompleted = Boolean((user as any).profileCompleted);
+
+  if (profileCompleted) redirect("/dashboard");
 
   return (
-    <form action={complete} className="min-h-screen grid place-items-center">
-      <div className="rounded-2xl border bg-white p-6 w-full max-w-md">
-        <h1 className="text-lg font-semibold mb-4">Bienvenue !</h1>
-        <p className="text-sm text-gray-600 mb-4">Votre compte est prêt. Validez pour accéder au tableau de bord.</p>
-        <button className="rounded-xl bg-blue-600 text-white px-4 py-2">Terminer</button>
-      </div>
-    </form>
+    <OnboardingClient
+      initialStep="profile"
+      user={{ id: user.id, email: user.email ?? "", name: user.name ?? "" }}
+    />
   );
 }

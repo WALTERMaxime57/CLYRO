@@ -1,7 +1,7 @@
 
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import ProGate from "../../../components/ProGate";
+import ProGate from "../../../../components/ProGate";
 import type { Invoice } from "@/types/domain";
 
 type Props = {

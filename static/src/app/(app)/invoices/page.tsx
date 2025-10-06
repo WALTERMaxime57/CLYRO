@@ -1,59 +1,71 @@
+// src/app/(app)/invoices/page.tsx
 import { apiGetSafe } from "@/lib/api";
-import type { Invoice } from "@/types/domain";
+import CreateInvoiceButton from "@/components/invoices/CreateInvoicesButton";
 
-type Stats = { pending: number; paid: number; overdue: number; totalTTC: number };
+type Invoice = {
+  id: string;
+  number: string;
+  client: string;
+  amountHT: number;
+  tvaRate: number;
+  amountTTC: number;
+  status: "DRAFT" | "PENDING" | "PAID" | "OVERDUE";
+  issuedAt: string;
+};
 
-async function getData() {
-  const [invoices, stats] = await Promise.all([
-    apiGetSafe<Invoice[]>("/invoices", []),
-    apiGetSafe<Stats>("/invoices/stats", { pending: 0, paid: 0, overdue: 0, totalTTC: 0 }),
-  ]);
-  return { invoices, stats };
+function countByStatus(list: Invoice[]) {
+  return {
+    pending: list.filter(i => i.status === "PENDING").length,
+    paid:    list.filter(i => i.status === "PAID").length,
+    overdue: list.filter(i => i.status === "OVERDUE").length,
+  };
 }
 
 export default async function InvoicesPage() {
-  const { invoices, stats } = await getData();
+  const invoices = await apiGetSafe<Invoice[]>("/invoices", []); // ✅ fallback []
+  const stats = countByStatus(invoices ?? []);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
+      <CreateInvoiceButton/>
       <header className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card label="En attente" value={stats.pending} />
-        <Card label="Payées" value={stats.paid} />
-        <Card label="En retard" value={stats.overdue} />
-        <Card
-          label="Total TTC"
-          value={Intl.NumberFormat("fr-FR", {
-            style: "currency",
-            currency: "EUR",
-          }).format(stats.totalTTC)}
-        />
+        <KPI label="En attente" value={stats.pending} />
+        <KPI label="Payées" value={stats.paid} />
+        <KPI label="En retard" value={stats.overdue} />
+        <KPI label="Total" value={invoices.length} />
       </header>
 
-      <div className="overflow-hidden rounded-xl border bg-white">
+      <div className="rounded-xl border bg-white">
         <table className="w-full text-sm">
-          <thead className="bg-gray-50">
-            <tr className="[&>th]:px-3 [&>th]:py-2 text-left">
-              <th>N°</th><th>Client</th><th>Émise le</th><th>TTC</th><th>Statut</th>
+          <thead>
+            <tr className="text-left text-gray-500">
+              <th className="p-3">#</th>
+              <th className="p-3">Client</th>
+              <th className="p-3">Émise le</th>
+              <th className="p-3 text-right">TTC</th>
+              <th className="p-3">Statut</th>
             </tr>
           </thead>
           <tbody>
-            {invoices.map((i) => (
-              <tr key={i.id} className="border-t [&>td]:px-3 [&>td]:py-2">
-                <td className="font-mono">{i.number}</td>
-                <td>{i.client}</td>
-                <td>{new Date(i.issuedAt).toLocaleDateString("fr-FR")}</td>
-                <td>
-                  {Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(
-                    i.amountTTC
-                  )}
+            {invoices.map(inv => (
+              <tr key={inv.id} className="border-t">
+                <td className="p-3">{inv.number}</td>
+                <td className="p-3">{inv.client}</td>
+                <td className="p-3">{new Date(inv.issuedAt).toLocaleDateString("fr-FR")}</td>
+                <td className="p-3 text-right">
+                  {Intl.NumberFormat("fr-FR",{style:"currency",currency:"EUR"}).format(inv.amountTTC)}
                 </td>
-                <td><Badge s={i.status} /></td>
+                <td className="p-3">
+                  <span className="rounded px-2 py-0.5 text-xs bg-gray-100">
+                    {inv.status}
+                  </span>
+                </td>
               </tr>
             ))}
             {invoices.length === 0 && (
               <tr>
-                <td colSpan={5} className="py-8 text-center text-gray-500">
-                  Aucune facture
+                <td colSpan={5} className="p-6 text-center text-gray-500">
+                  Aucune facture pour le moment.
                 </td>
               </tr>
             )}
@@ -64,25 +76,11 @@ export default async function InvoicesPage() {
   );
 }
 
-function Card({ label, value }: { label: string; value: string | number }) {
+function KPI({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-lg border bg-white p-4 shadow-sm">
-      <div className="text-sm text-gray-500">{label}</div>
+    <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
+      <div className="text-xs text-gray-500">{label}</div>
       <div className="text-xl font-semibold">{value}</div>
     </div>
-  );
-}
-
-function Badge({ s }: { s: string }) {
-  const colors: Record<string, string> = {
-    PENDING: "bg-yellow-100 text-yellow-700",
-    PAID: "bg-green-100 text-green-700",
-    OVERDUE: "bg-red-100 text-red-700",
-    DRAFT: "bg-gray-100 text-gray-700",
-  };
-  return (
-    <span className={`px-2 py-1 text-xs rounded-full ${colors[s] || "bg-gray-100 text-gray-700"}`}>
-      {s}
-    </span>
   );
 }

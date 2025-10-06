@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 function apiBase() {
-  return process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api";
+  return "/api/core";
 }
 
 export default async function ReportsPage() {
