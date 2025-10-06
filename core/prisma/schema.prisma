@@ -1,4 +1,7 @@
-// ---------- Generator & Datasource ----------
+// ===============================
+// core/prisma/schema.prisma
+// ===============================
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -9,10 +12,15 @@ datasource db {
 }
 
 // ---------- Enums ----------
+
 enum Role {
+  USER
+  ADMIN
+}
+
+enum Plan {
   FREE
   PRO
-  ADMIN
 }
 
 enum InvoiceStatus {
@@ -20,129 +28,154 @@ enum InvoiceStatus {
   PENDING
   PAID
   OVERDUE
+  CANCELED
 }
 
-enum ExpenseSource {
-  MANUAL
-  OCR
-  BANK
-}
-
-// ---------- Modèles App ----------
-enum Plan {
-  FREE
-  PRO
-}
-
-enum CompanyType {
-  SOLE_TRADER
-  EURL
-  SASU
-  SARL
-  SAS
-  OTHER
-}
-
-enum VatRegime {
-  NONE
-  FRANCHISE
-  SIMPLIFIE
-  NORMAL
-}
+// ---------- Utilisateur (BetterAuth + Clyro) ----------
 
 model User {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  name      String?
-  plan      Plan     @default(FREE)
-  image     String?
-  role      Role     @default(FREE)
-  createdAt DateTime @default(now())
-// Auth email/mdp
-  passwordHash      String?  // nullable si Google/Apple
-  
+  id    String  @id @default(cuid())
+  email String  @unique
+  name  String?
+  image String?
 
-  // Profil avancé
-  companyName       String?
-  companyType       CompanyType?
-  country           String?   @default("FR")
-  currency          String?   @default("EUR")
-  vatRegime         VatRegime?
-  fiscalYearStart   Int?      // 1..12 (mois de début)
-  bookkeepingMethod String?   // "CAISSE" | "ENGAGEMENT" | autre
-  industry          String?
-  companySize       String?
-  phone             String?
-  onboardingCompleted Boolean @default(false)
+  // BetterAuth recommande un booléen; on garde aussi la date pour l’audit
+  emailVerified   Boolean   @default(false)
+  emailVerifiedAt DateTime?
+
+  // Profil Clyro
+  plan             Plan    @default(FREE)
+  role             Role    @default(USER)
+  profileCompleted Boolean @default(false)
+  company          String?
+  siret            String?
+  currency         String  @default("EUR")
+  country          String  @default("FR")
+
+  // Timestamps sûrs
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations Auth (nommées pour éviter tout conflit)
+  accounts    Account[]    @relation("UserAccounts")
+  sessions    Session[]    @relation("UserSessions")
+  credentials Credential[] @relation("UserCredentials")
+
+  // Relations métier
   invoices Invoice[]
   expenses Expense[]
-
-  // NextAuth
-  accounts Account[]
-  sessions Session[]
 }
+
+// ---------- BetterAuth: Account / Session / VerificationToken / Credential ----------
+
+/// Compte OAuth/credentials lié à l’utilisateur.
+/// ⚠️ BetterAuth attend `provider` + `providerId` (et non `providerAccountId`)
+model Account {
+  id         String @id @default(cuid())
+  userId     String
+  provider   String
+  providerId String
+
+  accessToken  String?
+  refreshToken String?
+  expiresAt    DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  user        User         @relation("UserAccounts", fields: [userId], references: [id], onDelete: Cascade)
+  credentials Credential[] @relation("AccountCredentials")
+
+  @@unique([provider, providerId, userId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  userId       String
+  sessionToken String   @unique
+  expiresAt    DateTime
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation("UserSessions", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// Stockage du “mot de passe” (hash) pour le provider credentials côté BetterAuth.
+/// L’adapter que tu utilises persiste souvent le hash ici, pas dans un modèle `Password` séparé.
+model Credential {
+  id         String   @id @default(cuid())
+  userId     String
+  accountId  String
+  ///provider   String?   @default("credential") // ✅ important
+  providerId String
+  password   String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user    User    @relation("UserCredentials", fields: [userId], references: [id], onDelete: Cascade)
+  account Account @relation("AccountCredentials", fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, accountId])
+}
+
+model VerificationToken {
+  id         String   @id @default(cuid())
+  identifier String
+  token      String   @unique
+  expiresAt  DateTime
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([identifier])
+}
+
+// ---------- Métier : Factures / Dépenses ----------
 
 model Invoice {
   id        String        @id @default(cuid())
   number    String        @unique
   client    String
-  email     String?
   amountHT  Decimal       @db.Decimal(12, 2)
-  tvaRate   Decimal       @db.Decimal(5, 2) // ex: 20.00
+  tvaRate   Decimal       @db.Decimal(5, 2)
   amountTTC Decimal       @db.Decimal(12, 2)
   status    InvoiceStatus @default(PENDING)
   issuedAt  DateTime      @default(now())
   dueAt     DateTime?
-  userId    String?
-  user      User?          @relation(fields: [userId], references: [id])
+  pdfUrl    String?
+
+  // Timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relation
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model Expense {
-  id         String        @id @default(cuid())
+  id         String   @id @default(cuid())
   label      String
   category   String
-  amount     Decimal       @db.Decimal(12, 2)
-  tvaRate    Decimal?      @db.Decimal(5, 2)
-  date       DateTime      @default(now())
-  source     ExpenseSource @default(MANUAL)
+  amount     Decimal  @db.Decimal(12, 2)
+  tvaRate    Decimal? @db.Decimal(5, 2)
+  date       DateTime @default(now())
   receiptUrl String?
-  userId     String?
-  user       User?          @relation(fields: [userId], references: [id])
-}
 
-// ---------- Modèles NextAuth (standard) ----------
-model Account {
-  id                String  @id @default(cuid())
-  userId            String
-  type              String
-  provider          String
-  providerAccountId String
-  refresh_token     String?
-  access_token      String?
-  expires_at        Int?
-  token_type        String?
-  scope             String?
-  id_token          String?
-  session_state     String?
+  // Timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  user User @relation(fields: [userId], references: [id])
+  // Relation
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@unique([provider, providerAccountId])
-}
-
-model Session {
-  id           String   @id @default(cuid())
-  sessionToken String   @unique
-  userId       String
-  expires      DateTime
-
-  user User @relation(fields: [userId], references: [id])
-}
-
-model VerificationToken {
-  identifier String
-  token      String   @unique
-  expires    DateTime
-
-  @@unique([identifier, token])
+  @@index([userId, date])
 }

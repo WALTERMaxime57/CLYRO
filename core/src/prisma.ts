@@ -1,10 +1,18 @@
+// core/src/prisma.ts
 import { PrismaClient } from "@prisma/client";
 
-const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
+declare global {
+  // pour éviter les re-init en dev (hot reload)
+  // eslint-disable-next-line no-var
+  var __prisma__: PrismaClient | undefined;
+}
 
 export const prisma =
-  globalForPrisma.prisma ?? new PrismaClient({ log: ["warn", "error"] });
+  global.__prisma__ ??
+  new PrismaClient({
+    log: ["warn", "error"],
+  });
 
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
-
-export default prisma;
+if (process.env.NODE_ENV !== "production") {
+  global.__prisma__ = prisma;
+}

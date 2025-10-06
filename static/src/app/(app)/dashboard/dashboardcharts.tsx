@@ -1,79 +1,144 @@
 "use client";
 
 import {
-  LineChart, Line, XAxis, YAxis, Tooltip,
-  ResponsiveContainer, CartesianGrid, Legend,
-  BarChart, Bar,
-} from "recharts";
+  Chart as ChartJS,
+  BarElement,
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  Tooltip,
+  Legend,
+  ArcElement,
+  Filler,
+} from "chart.js";
+import { Bar, Line, Doughnut } from "react-chartjs-2";
 
-type Invoice = { id: string; amountTTC: number; issuedAt?: string };
-type Expense = { id: string; amount: number; date?: string };
+ChartJS.register(
+  BarElement,
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  Tooltip,
+  Legend,
+  ArcElement,
+  Filler
+);
 
-function monthKey(d: Date) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-}
-function labelMonth(key: string) {
-  const [y, m] = key.split("-").map(Number);
-  return new Date(y, m - 1, 1).toLocaleDateString("fr-FR", { month: "short", year: "2-digit" });
-}
+type Series = { label: string; data: number[] };
+type ChartBlockProps = {
+  title: string;
+  children: React.ReactNode;
+};
 
-export default function DashboardCharts({
-  invoices, expenses,
-}: { invoices: Invoice[]; expenses: Expense[] }) {
-  const invoicesByMonth = new Map<string, number>();
-  const expensesByMonth = new Map<string, number>();
-
-  invoices.forEach((i) => {
-    const d = i.issuedAt ? new Date(i.issuedAt) : new Date();
-    const k = monthKey(d);
-    invoicesByMonth.set(k, (invoicesByMonth.get(k) ?? 0) + Number(i.amountTTC || 0));
-  });
-  expenses.forEach((e) => {
-    const d = e.date ? new Date(e.date) : new Date();
-    const k = monthKey(d);
-    expensesByMonth.set(k, (expensesByMonth.get(k) ?? 0) + Number(e.amount || 0));
-  });
-
-  const keys = Array.from(new Set([...invoicesByMonth.keys(), ...expensesByMonth.keys()])).sort();
-  const last6 = keys.slice(-6);
-  const chartData = last6.map((k) => ({
-    month: labelMonth(k),
-    ca: Math.round((invoicesByMonth.get(k) ?? 0) * 100) / 100,
-    dep: Math.round((expensesByMonth.get(k) ?? 0) * 100) / 100,
-  }));
-
+export function ChartBlock({ title, children }: ChartBlockProps) {
   return (
-    <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <div className="bg-white border rounded-2xl p-6 shadow-sm">
-        <h3 className="text-sm font-medium text-gray-900">CA vs Dépenses</h3>
-        <div className="h-64 mt-4">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="month" />
-              <YAxis />
-              <Tooltip />
-              <Legend />
-              <Line type="monotone" dataKey="ca" name="CA (TTC)" stroke="#2563eb" strokeWidth={2} />
-              <Line type="monotone" dataKey="dep" name="Dépenses" stroke="#dc2626" strokeWidth={2} />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
+    <div className="rounded-2xl border bg-white shadow-sm">
+      <div className="flex items-center justify-between border-b px-4 py-3">
+        <h3 className="text-sm font-semibold text-gray-900">{title}</h3>
       </div>
-      <div className="bg-white border rounded-2xl p-6 shadow-sm">
-        <h3 className="text-sm font-medium text-gray-900">Marge mensuelle</h3>
-        <div className="h-64 mt-4">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="month" />
-              <YAxis />
-              <Tooltip />
-              <Bar dataKey={(d: any) => Number(d.ca) - Number(d.dep)} name="Marge" fill="#16a34a" />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
-    </section>
+      <div className="p-4">{children}</div>
+    </div>
+  );
+}
+
+export function LineEncaissements({
+  labels,
+  income,
+  expenses,
+}: {
+  labels: string[];
+  income: Series;
+  expenses: Series;
+}) {
+  const data = {
+    labels,
+    datasets: [
+      {
+        label: income.label,
+        data: income.data,
+        borderWidth: 2,
+        fill: true,
+      },
+      {
+        label: expenses.label,
+        data: expenses.data,
+        borderWidth: 2,
+        fill: true,
+      },
+    ],
+  };
+  const options: any = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { display: true } },
+    scales: {
+      y: { ticks: { callback: (v: number) => `${v.toLocaleString("fr-FR")} €` } },
+    },
+  };
+  return (
+    <div className="h-72">
+      <Line data={data} options={options} />
+    </div>
+  );
+}
+
+export function DoughnutCategories({
+  labels,
+  values,
+}: {
+  labels: string[];
+  values: number[];
+}) {
+  const data = {
+    labels,
+    datasets: [
+      {
+        label: "Dépenses",
+        data: values,
+      },
+    ],
+  };
+  const options: any = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { position: "right" } },
+  };
+  return (
+    <div className="h-64">
+      <Doughnut data={data} options={options} />
+    </div>
+  );
+}
+
+export function BarTopClients({
+  labels,
+  values,
+}: {
+  labels: string[];
+  values: number[];
+}) {
+  const data = {
+    labels,
+    datasets: [
+      {
+        label: "CA par client",
+        data: values,
+      },
+    ],
+  };
+  const options: any = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      y: { ticks: { callback: (v: number) => `${v.toLocaleString("fr-FR")} €` } },
+    },
+  };
+  return (
+    <div className="h-64">
+      <Bar data={data} options={options} />
+    </div>
   );
 }

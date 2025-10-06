@@ -3,8 +3,7 @@
 import Image from "next/image";
 import { useState } from "react";
 import PricingSection from "./Pricing/PricingSection";
-import SignupEntry from "../components/auth/SignupEntry";
-import AuthButtons from "../components/auth/AuthButton";
+import AuthButton from "../../components/auth/AuthButton";
 
 export default function Home() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -29,7 +28,7 @@ export default function Home() {
 
         {/* Bouton connexion */}
         <div className="">
-        <AuthButtons />
+        <AuthButton  />
       </div>
 
         {/* Menu burger mobile */}
@@ -79,7 +78,7 @@ export default function Home() {
             </a>
           </div>
           <Image
-            src="/dashboard-demo.png"
+            src="/dashboard-demo.svg"
             alt="Demo Dashboard"
             width={900}
             height={500}
@@ -132,16 +131,18 @@ export default function Home() {
                 <li>✓ Statistiques de base</li>
               </ul>
               <a
-                href="#"
-                className="block text-center bg-blue-600 text-white py-2 rounded-full hover:bg-blue-700 transition"
-              >
-                Commencer
-              </a>
+  href="#"
+  onClick={(e)=>{ e.preventDefault(); document.dispatchEvent(new CustomEvent("openSignupModal")); }}
+  className="block text-center bg-blue-600 text-white py-2 rounded-full hover:bg-blue-700 transition"
+>
+  Commencer gratuitement
+</a>
+
             </div>
 
             <div className="border-2 border-blue-600 p-6 rounded-xl shadow-xl">
               <h3 className="font-semibold text-xl mb-3 text-blue-600">
-                Pro
+                Premium
               </h3>
               <p className="text-gray-600 mb-4">Le plus populaire</p>
               <p className="text-3xl font-bold mb-6">9,99€/mois</p>
@@ -154,7 +155,7 @@ export default function Home() {
                 href="#"
                 className="block text-center bg-blue-600 text-white py-2 rounded-full hover:bg-blue-700 transition"
               >
-                Choisir Pro
+                Choisir Premium
               </a>
             </div>
 

@@ -1,16 +1,16 @@
-// Pas d'import Prisma ici ! (Option A)
-import type { NextAuthOptions } from "next-auth";
-import GoogleProvider from "next-auth/providers/google";
+import { betterAuth } from "better-auth";
 
-export const authOptions: NextAuthOptions = {
-  providers: [
-    GoogleProvider({
-      clientId: process.env.GOOGLE_CLIENT_ID!,        // mets tes env .env.local
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
-    }),
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+
+export const auth = betterAuth({
+  baseURL: APP_URL,
+  emailAndPassword: { enabled: true, minPasswordLength: 8 },
+
+  // ✅ Autorise les origines utilisées en dev/prod
+  trustedOrigins: [
+    APP_URL,                 // lit ton env (ex: http://localhost:3000)
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "https://app.clyro.fr",  // garde ta prod si tu l’utilises déjà
   ],
-  session: { strategy: "jwt" }, // pas d'adapter -> JWT
-  pages: {
-    signIn: "/", // optionnel: ta page d’accueil/connexion
-  },
-};
+});

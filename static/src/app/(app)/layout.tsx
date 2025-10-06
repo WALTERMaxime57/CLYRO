@@ -1,28 +1,15 @@
-//import { getServerSession } from "next-auth";
-//import { redirect } from "next/navigation";
-//import { authOptions } from "@/app/api/auth/[...nextauth]/route";
-import Header from "../components/header";
-import Sidebar from "../components/sidebar";
+// static/src/app/(app)/layout.tsx
+import AppChrome from "./appShell";
 
-export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  //const session = await getServerSession(authOptions);
-  //if (!session) redirect("/signin");
+export const dynamic = "force-dynamic";
 
-  //const s = session as any;
-
-  // ✅ Laisse passer les admins même si l’onboarding n’est pas terminé
-  //if (!s.onboardingCompleted && s.role !== "ADMIN") {
-    //redirect("/onboarding");
-  //}
-
-  //const userName = session.user?.name ?? "Utilisateur";
+export default function AppLayout({ children }: { children: React.ReactNode }) {
+  // Pas de <html>/<body> ici (uniquement dans /src/app/layout.tsx)
   return (
-    <div className="min-h-screen bg-gray-50 flex">
-      <div className="hidden md:block"><Sidebar /></div>
-      <div className="flex-1 flex flex-col">
-        <Header userName="Maxime" />
-        <main className="flex-1 p-6">{children}</main>
+    <AppChrome>
+      <div className="mx-auto w-full max-w-6xl px-3 sm:px-6 lg:px-8 py-4 md:py-6">
+        {children}
       </div>
-    </div>
+    </AppChrome>
   );
 }

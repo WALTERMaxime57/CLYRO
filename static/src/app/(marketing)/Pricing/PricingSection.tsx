@@ -46,7 +46,7 @@ export default function PricingSection() {
         <div className="text-center mb-10">
           <h2 className="text-3xl md:text-4xl font-bold">Tarifs simples et transparents</h2>
           <p className="mt-3 text-gray-600">
-            Commencez gratuitement. Passez à <span className="font-semibold">Pro</span> pour l’IA, les connexions bancaires et l’automatisation.
+            Commencez gratuitement. Passez à <span className="font-semibold">Premium</span> pour l’IA, les connexions bancaires et l’automatisation.
           </p>
 
           {/* Toggle */}
@@ -108,7 +108,7 @@ export default function PricingSection() {
                 Le plus populaire
               </span>
             </div>
-            <h3 className="text-xl font-semibold text-blue-700">Pro</h3>
+            <h3 className="text-xl font-semibold text-blue-700">Premium</h3>
             <p className="mt-1 text-gray-600">IA, connexions bancaires et automatisations.</p>
             <div className="mt-6">
               <span className="text-4xl font-bold">€{pro.toFixed(1)}</span>
@@ -143,7 +143,7 @@ export default function PricingSection() {
               href="#signup"
               className="mt-8 inline-flex w-full justify-center rounded-full bg-blue-600 text-white py-2.5 font-medium hover:bg-blue-700 transition"
             >
-              Choisir Pro
+              Choisir Premium
             </a>
           </div>
         </div>
@@ -159,7 +159,7 @@ export default function PricingSection() {
                 <tr className="text-left bg-white">
                   <th className="px-6 py-4 font-medium text-gray-700">Fonctionnalité</th>
                   <th className="px-6 py-4 font-medium text-gray-700">Free</th>
-                  <th className="px-6 py-4 font-medium text-gray-700">Pro</th>
+                  <th className="px-6 py-4 font-medium text-gray-700">Premium</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">

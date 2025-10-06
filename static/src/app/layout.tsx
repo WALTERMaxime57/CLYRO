@@ -1,23 +1,25 @@
 // static/src/app/layout.tsx
-import "./globals.css"; // ← assure-toi que le fichier existe bien dans app/
-import SessionProviderClient from "./components/auth/SessionProviderClient";
+import "./globals.css";
+import type { Metadata } from "next";
 
-export const metadata = {
+export const metadata: Metadata = {
   title: "Clyro",
-  description: "Gérez vos factures et dépenses facilement.",
+  description: "Gestion de factures et dépenses pour freelances.",
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export const dynamic = "force-dynamic";
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fr">
-      <body className="min-h-screen antialiased">
-        <SessionProviderClient>
+    <html lang="fr" className="h-full">
+      <body className="h-full body-bg antialiased">
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:m-3 focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:shadow"
+        >
+          Aller au contenu
+        </a>
         {children}
-        </SessionProviderClient>
       </body>
     </html>
   );
